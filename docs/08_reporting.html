@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 /* CSS for citations */
 div.csl-bib-body { }
 div.csl-entry {
@@ -201,7 +236,7 @@ div.csl-indent {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./11_issues.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Practical issues</span></a>
+ <span class="menu-text">Practical issues for the assessment (and beyond)</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -221,8 +256,17 @@ div.csl-indent {
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-        
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">8.1</span> Introduction</a></li>
+  <li><a href="#linear-regression" id="toc-linear-regression" class="nav-link" data-scroll-target="#linear-regression"><span class="header-section-number">8.2</span> Linear Regression</a></li>
+  <li><a href="#logistic-regression" id="toc-logistic-regression" class="nav-link" data-scroll-target="#logistic-regression"><span class="header-section-number">8.3</span> Logistic regression</a></li>
+  <li><a href="#section" id="toc-section" class="nav-link" data-scroll-target="#section"><span class="header-section-number">8.4</span> </a></li>
+  </ul>
+</nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
@@ -246,14 +290,546 @@ div.csl-indent {
 </header>
 
 
-<p>Terrific reference <span class="citation" data-cites="heiss">(<a href="references.html#ref-heiss" role="doc-biblioref">Heiss, n.d.</a>)</span> <a href="https://www.andrewheiss.com/blog/2022/05/20/marginalia/#regression-sliders-switches-and-mixing-boards" class="uri">https://www.andrewheiss.com/blog/2022/05/20/marginalia/#regression-sliders-switches-and-mixing-boards</a></p>
+<section id="introduction" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">8.1</span> Introduction</h2>
+<p>In this unit we will pay attention to reporting substantive findings based on our regression models. The key insight motivating this unit is that, often, regression coefficients do not provide the actual quantities of interest (or estimands) that directly answer our research questions. This makes it harder for us to interpret our findings because the metric in which the coefficients are measured do not correspond with that in which the question was framed.</p>
+<p>We will introduce the idea of <strong>marginal effects,</strong> which involve a number of techniques that can help us both a) answer our research questions directly and b) report our findings in such a way that our audience will understand even if they are not familiar with the specific ways in which the model was specified and estimated and the scale in which it treated the variables.</p>
+<p>We will be applying this example to a number of regression models using survey data, as each one raises different questions and involves different ways of approximating marginal effects.</p>
+<p>These quantities can take different forms, but they primarily involve the use of predictions which are defined as</p>
+<blockquote class="blockquote">
+<p>The expected outcome of a fitted model for a given combination of predictor values</p>
+</blockquote>
+<p>We will use the regression models we fit as ’<strong>prediction machines’</strong> <span class="citation" data-cites="rohrer2026">(<a href="references.html#ref-rohrer2026" role="doc-biblioref">Rohrer and Arel-Bundock 2026</a>)</span> based on assigning set values to predictors such that we can learn more interesting things about the analysis.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(marginaleffects)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tinytable)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">load</span>(<span class="st">"ess_lab9.Rdata"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="linear-regression" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="linear-regression"><span class="header-section-number">8.2</span> Linear Regression</h2>
+<p>In this first example, we will regress trust in the police as a function of ideology, controlling for age, gender, education and country fixed effects:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>mod1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(trstplc <span class="sc">~</span> lrscale <span class="sc">+</span> agea <span class="sc">+</span> gndr <span class="sc">+</span> eisced4 <span class="sc">+</span> cntry, </span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> ess)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod1)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+lm(formula = trstplc ~ lrscale + agea + gndr + eisced4 + cntry, 
+    data = ess)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-8.1536 -1.4337  0.3575  1.5339  5.8446 
+
+Coefficients:
+                     Estimate Std. Error t value Pr(&gt;|t|)    
+(Intercept)          5.743430   0.121171  47.399  &lt; 2e-16 ***
+lrscale              0.132757   0.013700   9.690  &lt; 2e-16 ***
+agea                 0.009094   0.001473   6.173 7.03e-10 ***
+gndrFemale           0.111998   0.052860   2.119   0.0341 *  
+eisced4ES-ISCED III -0.141747   0.067961  -2.086   0.0370 *  
+eisced4ES-ISCED IV  -0.095960   0.088188  -1.088   0.2766    
+eisced4ES-ISCED V    0.059068   0.077453   0.763   0.4457    
+cntryDK              0.793217   0.077401  10.248  &lt; 2e-16 ***
+cntryGB             -0.538597   0.073215  -7.356 2.09e-13 ***
+cntryGR             -2.243766   0.071994 -31.166  &lt; 2e-16 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 2.303 on 7651 degrees of freedom
+Multiple R-squared:  0.1864,    Adjusted R-squared:  0.1855 
+F-statistic: 194.8 on 9 and 7651 DF,  p-value: &lt; 2.2e-16</code></pre>
+</div>
+</div>
+<p>We find that <code>lrscale</code> has an associated coefficient of + 0.13 with a very small p-value, so the effect of ideology on trust in the police is positive and statistically significant - that is, the further to the right on the LR scale the higher the trust in the police.</p>
+<p>The <code>marginaleffects</code> package allows us to easily derive predictions for a fixed set of predictor values. For instance, we may want to know the average trust in the police for a randomly selected person (i.e.&nbsp;the expected value) that is on the center left (lrscale = 4), is 40 years old (agea = 40), female (gndr = “Female”) and is university educated (eisced4 = “V”) in Britain. For that, we need to define the <code>datagrid()</code></p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">datagrid</span>(<span class="at">lrscale =</span> <span class="dv">4</span>, </span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>         <span class="at">agea =</span> <span class="dv">40</span>, </span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>         <span class="at">gndr =</span> <span class="st">"Female"</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>         <span class="at">eisced4 =</span> <span class="st">"ES-ISCED V"</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">cntry =</span> <span class="st">"GB"</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">model =</span> mod1</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>         )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  rowid lrscale agea   gndr    eisced4 cntry
+1     1       4   40 Female ES-ISCED V    GB</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">predictions</span>(mod1, </span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>           <span class="at">newdata =</span> <span class="fu">datagrid</span>(<span class="at">lrscale =</span> <span class="dv">4</span>, </span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                              <span class="at">agea =</span> <span class="dv">40</span>, </span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>                              <span class="at">gndr =</span> <span class="st">"Female"</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>                              <span class="at">eisced4 =</span> <span class="st">"ES-ISCED V"</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>                              <span class="at">cntry =</span> <span class="st">"GB"</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>                              <span class="at">model =</span> mod1))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+ lrscale agea   gndr    eisced4 cntry Estimate Std. Error    z Pr(&gt;|z|)   S
+       4   40 Female ES-ISCED V    GB     6.27      0.081 77.4   &lt;0.001 Inf
+ 2.5 % 97.5 %
+  6.11   6.43
+
+Type: response</code></pre>
+</div>
+</div>
+<p>In practice, however, we tend to be interested in the predictions for any particular type of respondent but on average predictions that are calculated by averaging the individual predictions for each respondent.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_predictions</span>(mod1) <span class="sc">|&gt;</span> </span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tt</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<script src="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.js"></script>
+
+    <script>
+      // Create table-specific functions using external factory
+      const tableFns_5xom2d1483bk0ihy7443 = TinyTable.createTableFunctions("tinytable_5xom2d1483bk0ihy7443");
+      // tinytable span after
+      window.addEventListener('load', function () {
+          var cellsToStyle = [
+            // tinytable style arrays after
+          { positions: [ { i: '1', j: 1 }, { i: '1', j: 2 }, { i: '1', j: 3 }, { i: '1', j: 4 }, { i: '1', j: 5 }, { i: '1', j: 6 }, { i: '1', j: 7 }, { i: '1', j: 8 } ], css_id: 'tinytable_css_01b3sfgtd7qi72vxf4x0',}, 
+          { positions: [ { i: '0', j: 1 }, { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 }, { i: '0', j: 5 }, { i: '0', j: 6 }, { i: '0', j: 7 }, { i: '0', j: 8 } ], css_id: 'tinytable_css_yzxbatddso8n6097fzzw',}, 
+          ];
+
+          // Loop over the arrays to style the cells
+          cellsToStyle.forEach(function (group) {
+              group.positions.forEach(function (cell) {
+                  tableFns_5xom2d1483bk0ihy7443.styleCell(cell.i, cell.j, group.css_id);
+              });
+          });
+      });
+    </script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
+    <style>
+    /* tinytable css entries after */
+    #tinytable_5xom2d1483bk0ihy7443 td.tinytable_css_01b3sfgtd7qi72vxf4x0, #tinytable_5xom2d1483bk0ihy7443 th.tinytable_css_01b3sfgtd7qi72vxf4x0 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.08em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --line-type-bottom: solid; --line-type-left: solid; --line-type-right: solid; --line-type-top: solid; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%;  }
+    #tinytable_5xom2d1483bk0ihy7443 td.tinytable_css_yzxbatddso8n6097fzzw, #tinytable_5xom2d1483bk0ihy7443 th.tinytable_css_yzxbatddso8n6097fzzw {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.08em; --line-type-bottom: solid; --line-type-left: solid; --line-type-right: solid; --line-type-top: solid; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%;  }
+    </style>
+    <div class="container">
+      <table class="tinytable" id="tinytable_5xom2d1483bk0ihy7443" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+        
+        <thead>
+              <tr>
+                <th scope="col" data-row="0" data-col="1">estimate</th>
+                <th scope="col" data-row="0" data-col="2">std.error</th>
+                <th scope="col" data-row="0" data-col="3">statistic</th>
+                <th scope="col" data-row="0" data-col="4">p.value</th>
+                <th scope="col" data-row="0" data-col="5">s.value</th>
+                <th scope="col" data-row="0" data-col="6">conf.low</th>
+                <th scope="col" data-row="0" data-col="7">conf.high</th>
+                <th scope="col" data-row="0" data-col="8">df</th>
+              </tr>
+        </thead>
+        
+        <tbody>
+                <tr>
+                  <td data-row="1" data-col="1">6.323587</td>
+                  <td data-row="1" data-col="2">0.02631285</td>
+                  <td data-row="1" data-col="3">240.3232</td>
+                  <td data-row="1" data-col="4">0</td>
+                  <td data-row="1" data-col="5">Inf</td>
+                  <td data-row="1" data-col="6">6.272015</td>
+                  <td data-row="1" data-col="7">6.375159</td>
+                  <td data-row="1" data-col="8">Inf</td>
+                </tr>
+        </tbody>
+      </table>
+    </div>
+<!-- hack to avoid NA insertion in last line -->
+</div>
+</div>
+<p>We can also calculate by country:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_predictions</span>(mod1,</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>                <span class="at">by =</span> <span class="st">"cntry"</span>) <span class="sc">|&gt;</span> <span class="fu">tt</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<script src="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.js"></script>
+
+    <script>
+      // Create table-specific functions using external factory
+      const tableFns_ktb2ni7jg8q715ozv7tv = TinyTable.createTableFunctions("tinytable_ktb2ni7jg8q715ozv7tv");
+      // tinytable span after
+      window.addEventListener('load', function () {
+          var cellsToStyle = [
+            // tinytable style arrays after
+          { positions: [ { i: '4', j: 1 }, { i: '4', j: 2 }, { i: '4', j: 3 }, { i: '4', j: 4 }, { i: '4', j: 5 }, { i: '4', j: 6 }, { i: '4', j: 7 }, { i: '4', j: 8 }, { i: '4', j: 9 } ], css_id: 'tinytable_css_993gmk6xtqjjfvmw2x91',}, 
+          { positions: [ { i: '0', j: 1 }, { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 }, { i: '0', j: 5 }, { i: '0', j: 6 }, { i: '0', j: 7 }, { i: '0', j: 8 }, { i: '0', j: 9 } ], css_id: 'tinytable_css_vr1ucaseimnfd73z2lqc',}, 
+          ];
+
+          // Loop over the arrays to style the cells
+          cellsToStyle.forEach(function (group) {
+              group.positions.forEach(function (cell) {
+                  tableFns_ktb2ni7jg8q715ozv7tv.styleCell(cell.i, cell.j, group.css_id);
+              });
+          });
+      });
+    </script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
+    <style>
+    /* tinytable css entries after */
+    #tinytable_ktb2ni7jg8q715ozv7tv td.tinytable_css_993gmk6xtqjjfvmw2x91, #tinytable_ktb2ni7jg8q715ozv7tv th.tinytable_css_993gmk6xtqjjfvmw2x91 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.08em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --line-type-bottom: solid; --line-type-left: solid; --line-type-right: solid; --line-type-top: solid; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%;  }
+    #tinytable_ktb2ni7jg8q715ozv7tv td.tinytable_css_vr1ucaseimnfd73z2lqc, #tinytable_ktb2ni7jg8q715ozv7tv th.tinytable_css_vr1ucaseimnfd73z2lqc {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.08em; --line-type-bottom: solid; --line-type-left: solid; --line-type-right: solid; --line-type-top: solid; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%;  }
+    </style>
+    <div class="container">
+      <table class="tinytable" id="tinytable_ktb2ni7jg8q715ozv7tv" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+        
+        <thead>
+              <tr>
+                <th scope="col" data-row="0" data-col="1">cntry</th>
+                <th scope="col" data-row="0" data-col="2">estimate</th>
+                <th scope="col" data-row="0" data-col="3">std.error</th>
+                <th scope="col" data-row="0" data-col="4">statistic</th>
+                <th scope="col" data-row="0" data-col="5">p.value</th>
+                <th scope="col" data-row="0" data-col="6">s.value</th>
+                <th scope="col" data-row="0" data-col="7">conf.low</th>
+                <th scope="col" data-row="0" data-col="8">conf.high</th>
+                <th scope="col" data-row="0" data-col="9">df</th>
+              </tr>
+        </thead>
+        
+        <tbody>
+                <tr>
+                  <td data-row="1" data-col="1">DE</td>
+                  <td data-row="1" data-col="2">6.757740</td>
+                  <td data-row="1" data-col="3">0.04530690</td>
+                  <td data-row="1" data-col="4">149.1548</td>
+                  <td data-row="1" data-col="5">0</td>
+                  <td data-row="1" data-col="6">Inf</td>
+                  <td data-row="1" data-col="7">6.668940</td>
+                  <td data-row="1" data-col="8">6.846540</td>
+                  <td data-row="1" data-col="9">Inf</td>
+                </tr>
+                <tr>
+                  <td data-row="2" data-col="1">DK</td>
+                  <td data-row="2" data-col="2">7.687414</td>
+                  <td data-row="2" data-col="3">0.06056566</td>
+                  <td data-row="2" data-col="4">126.9269</td>
+                  <td data-row="2" data-col="5">0</td>
+                  <td data-row="2" data-col="6">Inf</td>
+                  <td data-row="2" data-col="7">7.568707</td>
+                  <td data-row="2" data-col="8">7.806120</td>
+                  <td data-row="2" data-col="9">Inf</td>
+                </tr>
+                <tr>
+                  <td data-row="3" data-col="1">GB</td>
+                  <td data-row="3" data-col="2">6.352641</td>
+                  <td data-row="3" data-col="3">0.05488212</td>
+                  <td data-row="3" data-col="4">115.7506</td>
+                  <td data-row="3" data-col="5">0</td>
+                  <td data-row="3" data-col="6">Inf</td>
+                  <td data-row="3" data-col="7">6.245074</td>
+                  <td data-row="3" data-col="8">6.460208</td>
+                  <td data-row="3" data-col="9">Inf</td>
+                </tr>
+                <tr>
+                  <td data-row="4" data-col="1">GR</td>
+                  <td data-row="4" data-col="2">4.641711</td>
+                  <td data-row="4" data-col="3">0.05325860</td>
+                  <td data-row="4" data-col="4">87.1542</td>
+                  <td data-row="4" data-col="5">0</td>
+                  <td data-row="4" data-col="6">Inf</td>
+                  <td data-row="4" data-col="7">4.537326</td>
+                  <td data-row="4" data-col="8">4.746096</td>
+                  <td data-row="4" data-col="9">Inf</td>
+                </tr>
+        </tbody>
+      </table>
+    </div>
+<!-- hack to avoid NA insertion in last line -->
+</div>
+</div>
+<p>Notice, something important here we are allowing the intercept (i.e.&nbsp;the expected value of Y when the value of X is 0) across countries, but we are forcing the regression line to have the same slope across countries. That is, the lines will be parallel but will vary in how they sit higher or lower on the vertical access:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_predictions</span>(mod1, <span class="at">condition =</span> <span class="fu">c</span>(<span class="st">"lrscale"</span>, <span class="st">"cntry"</span>)) <span class="sc">+</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="08_reporting_files/figure-html/unnamed-chunk-6-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>If we have a good substantive reason for it, we may want to allow for the steepness of the slopes to vary across country by introducing an interaction effect</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>mod3 <span class="ot">&lt;-</span> <span class="fu">lm</span>(trstplc <span class="sc">~</span> lrscale <span class="sc">+</span> agea <span class="sc">+</span> gndr <span class="sc">+</span> eisced4 <span class="sc">+</span> cntry <span class="sc">+</span> lrscale<span class="sc">:</span>cntry, <span class="at">data =</span> ess)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod3)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+lm(formula = trstplc ~ lrscale + agea + gndr + eisced4 + cntry + 
+    lrscale:cntry, data = ess)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-8.0943 -1.4670  0.3452  1.4987  6.3358 
+
+Coefficients:
+                     Estimate Std. Error t value Pr(&gt;|t|)    
+(Intercept)          6.084712   0.155899  39.030  &lt; 2e-16 ***
+lrscale              0.057394   0.025339   2.265  0.02354 *  
+agea                 0.008898   0.001472   6.045 1.56e-09 ***
+gndrFemale           0.105268   0.052804   1.994  0.04623 *  
+eisced4ES-ISCED III -0.124649   0.067937  -1.835  0.06658 .  
+eisced4ES-ISCED IV  -0.081456   0.088156  -0.924  0.35552    
+eisced4ES-ISCED V    0.075740   0.077403   0.979  0.32785    
+cntryDK              0.573019   0.201919   2.838  0.00455 ** 
+cntryGB             -0.822682   0.200043  -4.113 3.95e-05 ***
+cntryGR             -3.157464   0.191063 -16.526  &lt; 2e-16 ***
+lrscale:cntryDK      0.052266   0.037860   1.381  0.16746    
+lrscale:cntryGB      0.064709   0.038510   1.680  0.09293 .  
+lrscale:cntryGR      0.187782   0.036652   5.123 3.07e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 2.299 on 7648 degrees of freedom
+Multiple R-squared:  0.1894,    Adjusted R-squared:  0.1881 
+F-statistic: 148.9 on 12 and 7648 DF,  p-value: &lt; 2.2e-16</code></pre>
+</div>
+</div>
+<p>The <code>plot_predictions()</code> function can help us make sense of the interaction effect:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_predictions</span>(mod3, <span class="at">condition =</span> <span class="fu">c</span>(<span class="st">"lrscale"</span>, <span class="st">"cntry"</span>)) <span class="sc">+</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="08_reporting_files/figure-html/unnamed-chunk-8-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="logistic-regression" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="logistic-regression"><span class="header-section-number">8.3</span> Logistic regression</h2>
+<p>We now model the probability that a person will answer that the police treats victims depending on whether they are rich or poor. This has been dichotomised as the following question:</p>
+<p>Does the police treat victims of crime that are poor worse or equal than the rich?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>mod4 <span class="ot">&lt;-</span> <span class="fu">glm</span>(poor_worse <span class="sc">~</span> lrscale <span class="sc">+</span> agea <span class="sc">+</span> gndr <span class="sc">+</span> eisced4 <span class="sc">+</span> cntry, <span class="at">data =</span> ess, <span class="at">family =</span> <span class="st">"binomial"</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod4)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+glm(formula = poor_worse ~ lrscale + agea + gndr + eisced4 + 
+    cntry, family = "binomial", data = ess)
+
+Coefficients:
+                      Estimate Std. Error z value Pr(&gt;|z|)    
+(Intercept)          0.2481653  0.1126372   2.203  0.02758 *  
+lrscale             -0.1219860  0.0131317  -9.289  &lt; 2e-16 ***
+agea                -0.0003782  0.0013842  -0.273  0.78466    
+gndrFemale          -0.1078421  0.0498887  -2.162  0.03064 *  
+eisced4ES-ISCED III -0.1043542  0.0642257  -1.625  0.10420    
+eisced4ES-ISCED IV  -0.1342943  0.0822751  -1.632  0.10262    
+eisced4ES-ISCED V   -0.1038845  0.0731970  -1.419  0.15583    
+cntryDK             -0.5345661  0.0743238  -7.192 6.37e-13 ***
+cntryGB              0.1720034  0.0655166   2.625  0.00866 ** 
+cntryGR              1.7687750  0.0713187  24.801  &lt; 2e-16 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 10579.9  on 7660  degrees of freedom
+Residual deviance:  9396.6  on 7651  degrees of freedom
+AIC: 9416.6
+
+Number of Fisher Scoring iterations: 4</code></pre>
+</div>
+</div>
+<p>We can here predict the probability that the specific respondent define above would say that the police treats the poor worse</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">predictions</span>(mod4, <span class="at">newdata =</span> <span class="fu">datagrid</span>(<span class="at">lrscale =</span> <span class="dv">4</span>, </span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>                               <span class="at">agea =</span> <span class="dv">40</span>, </span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>                               <span class="at">gndr =</span> <span class="st">"Female"</span>,</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>                               <span class="at">eisced4 =</span> <span class="st">"ES-ISCED V"</span>,</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>                               <span class="at">cntry =</span> <span class="st">"GB"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+ lrscale agea   gndr    eisced4 cntry Estimate Pr(&gt;|z|)    S 2.5 % 97.5 %
+       4   40 Female ES-ISCED V    GB    0.427   &lt;0.001 13.7 0.392  0.463
+
+Type: invlink(link)</code></pre>
+</div>
+</div>
+<p>We can also derive average predictions by country</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_predictions</span>(mod4,</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>                <span class="at">by =</span> <span class="st">"cntry"</span>) <span class="sc">|&gt;</span> <span class="fu">tt</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<script src="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.js"></script>
+
+    <script>
+      // Create table-specific functions using external factory
+      const tableFns_q5hov3r66r16embvsv7y = TinyTable.createTableFunctions("tinytable_q5hov3r66r16embvsv7y");
+      // tinytable span after
+      window.addEventListener('load', function () {
+          var cellsToStyle = [
+            // tinytable style arrays after
+          { positions: [ { i: '4', j: 1 }, { i: '4', j: 2 }, { i: '4', j: 3 }, { i: '4', j: 4 }, { i: '4', j: 5 }, { i: '4', j: 6 }, { i: '4', j: 7 }, { i: '4', j: 8 }, { i: '4', j: 9 } ], css_id: 'tinytable_css_ecjhwxjwfq6hnojzwilp',}, 
+          { positions: [ { i: '0', j: 1 }, { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 }, { i: '0', j: 5 }, { i: '0', j: 6 }, { i: '0', j: 7 }, { i: '0', j: 8 }, { i: '0', j: 9 } ], css_id: 'tinytable_css_tuhbwglodedjhgfnpws5',}, 
+          ];
+
+          // Loop over the arrays to style the cells
+          cellsToStyle.forEach(function (group) {
+              group.positions.forEach(function (cell) {
+                  tableFns_q5hov3r66r16embvsv7y.styleCell(cell.i, cell.j, group.css_id);
+              });
+          });
+      });
+    </script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
+    <style>
+    /* tinytable css entries after */
+    #tinytable_q5hov3r66r16embvsv7y td.tinytable_css_ecjhwxjwfq6hnojzwilp, #tinytable_q5hov3r66r16embvsv7y th.tinytable_css_ecjhwxjwfq6hnojzwilp {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.08em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --line-type-bottom: solid; --line-type-left: solid; --line-type-right: solid; --line-type-top: solid; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%;  }
+    #tinytable_q5hov3r66r16embvsv7y td.tinytable_css_tuhbwglodedjhgfnpws5, #tinytable_q5hov3r66r16embvsv7y th.tinytable_css_tuhbwglodedjhgfnpws5 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.08em; --line-type-bottom: solid; --line-type-left: solid; --line-type-right: solid; --line-type-top: solid; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%;  }
+    </style>
+    <div class="container">
+      <table class="tinytable" id="tinytable_q5hov3r66r16embvsv7y" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+        
+        <thead>
+              <tr>
+                <th scope="col" data-row="0" data-col="1">cntry</th>
+                <th scope="col" data-row="0" data-col="2">estimate</th>
+                <th scope="col" data-row="0" data-col="3">std.error</th>
+                <th scope="col" data-row="0" data-col="4">statistic</th>
+                <th scope="col" data-row="0" data-col="5">p.value</th>
+                <th scope="col" data-row="0" data-col="6">s.value</th>
+                <th scope="col" data-row="0" data-col="7">conf.low</th>
+                <th scope="col" data-row="0" data-col="8">conf.high</th>
+                <th scope="col" data-row="0" data-col="9">df</th>
+              </tr>
+        </thead>
+        
+        <tbody>
+                <tr>
+                  <td data-row="1" data-col="1">DE</td>
+                  <td data-row="1" data-col="2">0.3862229</td>
+                  <td data-row="1" data-col="3">0.009521174</td>
+                  <td data-row="1" data-col="4">40.56463</td>
+                  <td data-row="1" data-col="5">0.000000e+00</td>
+                  <td data-row="1" data-col="6">Inf</td>
+                  <td data-row="1" data-col="7">0.3675618</td>
+                  <td data-row="1" data-col="8">0.4048841</td>
+                  <td data-row="1" data-col="9">Inf</td>
+                </tr>
+                <tr>
+                  <td data-row="2" data-col="1">DK</td>
+                  <td data-row="2" data-col="2">0.2586445</td>
+                  <td data-row="2" data-col="3">0.011437163</td>
+                  <td data-row="2" data-col="4">22.61440</td>
+                  <td data-row="2" data-col="5">3.127833e-113</td>
+                  <td data-row="2" data-col="6">373.7327</td>
+                  <td data-row="2" data-col="7">0.2362281</td>
+                  <td data-row="2" data-col="8">0.2810610</td>
+                  <td data-row="2" data-col="9">Inf</td>
+                </tr>
+                <tr>
+                  <td data-row="3" data-col="1">GB</td>
+                  <td data-row="3" data-col="2">0.4162408</td>
+                  <td data-row="3" data-col="3">0.011664664</td>
+                  <td data-row="3" data-col="4">35.68391</td>
+                  <td data-row="3" data-col="5">7.024646e-279</td>
+                  <td data-row="3" data-col="6">924.0055</td>
+                  <td data-row="3" data-col="7">0.3933785</td>
+                  <td data-row="3" data-col="8">0.4391031</td>
+                  <td data-row="3" data-col="9">Inf</td>
+                </tr>
+                <tr>
+                  <td data-row="4" data-col="1">GR</td>
+                  <td data-row="4" data-col="2">0.7737968</td>
+                  <td data-row="4" data-col="3">0.009622228</td>
+                  <td data-row="4" data-col="4">80.41763</td>
+                  <td data-row="4" data-col="5">0.000000e+00</td>
+                  <td data-row="4" data-col="6">Inf</td>
+                  <td data-row="4" data-col="7">0.7549376</td>
+                  <td data-row="4" data-col="8">0.7926560</td>
+                  <td data-row="4" data-col="9">Inf</td>
+                </tr>
+        </tbody>
+      </table>
+    </div>
+<!-- hack to avoid NA insertion in last line -->
+</div>
+</div>
+<p>and plot them</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_predictions</span>(mod4, <span class="at">condition =</span> <span class="fu">c</span>(<span class="st">"lrscale"</span>, <span class="st">"cntry"</span>)) <span class="sc">+</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="08_reporting_files/figure-html/unnamed-chunk-12-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Finally, you can do the same for an interaction effect</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>mod5 <span class="ot">&lt;-</span> <span class="fu">glm</span>(poor_worse <span class="sc">~</span> lrscale <span class="sc">+</span> agea <span class="sc">+</span> gndr <span class="sc">+</span> eisced4 <span class="sc">+</span> cntry <span class="sc">+</span> lrscale<span class="sc">:</span>cntry, <span class="at">data =</span> ess, <span class="at">family =</span> <span class="st">"binomial"</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod5)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+glm(formula = poor_worse ~ lrscale + agea + gndr + eisced4 + 
+    cntry + lrscale:cntry, family = "binomial", data = ess)
+
+Coefficients:
+                      Estimate Std. Error z value Pr(&gt;|z|)    
+(Intercept)          0.1514215  0.1414066   1.071  0.28425    
+lrscale             -0.1013905  0.0228791  -4.432 9.35e-06 ***
+agea                -0.0002784  0.0013857  -0.201  0.84074    
+gndrFemale          -0.1059133  0.0499229  -2.122  0.03388 *  
+eisced4ES-ISCED III -0.1056705  0.0643160  -1.643  0.10038    
+eisced4ES-ISCED IV  -0.1343939  0.0824084  -1.631  0.10293    
+eisced4ES-ISCED V   -0.1057978  0.0733290  -1.443  0.14908    
+cntryDK             -0.5740464  0.1894815  -3.030  0.00245 ** 
+cntryGB              0.4540001  0.1792621   2.533  0.01132 *  
+cntryGR              1.9339322  0.1948328   9.926  &lt; 2e-16 ***
+lrscale:cntryDK      0.0058301  0.0362758   0.161  0.87232    
+lrscale:cntryGB     -0.0588668  0.0350430  -1.680  0.09299 .  
+lrscale:cntryGR     -0.0342527  0.0360965  -0.949  0.34266    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 10579.9  on 7660  degrees of freedom
+Residual deviance:  9392.6  on 7648  degrees of freedom
+AIC: 9418.6
+
+Number of Fisher Scoring iterations: 4</code></pre>
+</div>
+</div>
+<p>The <code>plot_predictions()</code> function can help us make sense of the interaction effect:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_predictions</span>(mod5, <span class="at">condition =</span> <span class="fu">c</span>(<span class="st">"lrscale"</span>, <span class="st">"cntry"</span>)) <span class="sc">+</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="08_reporting_files/figure-html/unnamed-chunk-14-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="section" class="level2" data-number="8.4">
+<h2 data-number="8.4" class="anchored" data-anchor-id="section"><span class="header-section-number">8.4</span> </h2>
 
 
 <div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
-<div id="ref-heiss" class="csl-entry" role="listitem">
-Heiss, Andrew. n.d. <em>Marginalia: A Guide to Figuring Out What the Heck Marginal Effects, Marginal Slopes, Average Marginal Effects, Marginal Effects at the Mean, and All These Other Marginal Things Are</em>. <a href="https://www.andrewheiss.com/blog/2022/05/20/marginalia/#regression-sliders-switches-and-mixing-boards">https://www.andrewheiss.com/blog/2022/05/20/marginalia/#regression-sliders-switches-and-mixing-boards</a>.
+<div id="ref-rohrer2026" class="csl-entry" role="listitem">
+Rohrer, Julia M, and Vincent Arel-Bundock. 2026. <span>“Models as Prediction Machines: How to Convert Confusing Coefficients into Clear Quantities.”</span> <em>Advances in Methods and Practices in Psychological Science</em> 9 (2): 1–21.
 </div>
 </div>
+</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
