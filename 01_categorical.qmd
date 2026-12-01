@@ -86,7 +86,7 @@ We now apply these steps to our survey data on subjective perception of needs th
 The resulting table should look similar to this:
 
 | Necessary | Desirable |
-|:----------------------------------:|:----------------------------------:|
+|:--:|:--:|
 | $$                   
    P(TV = Necessary)   
            $$ | $$                              

@@ -32,7 +32,9 @@ You need to identify and read some quantitative papers in a similar space, to gu
 
 As discussed in Unit 7, having a clearly defined research question and a precisely delimited estimand is crucial to ensure that your research design can *a priori* produce the findings that could plausibly address the questions that motivated the study. In this sense, it's important to **focus on a specific association of interest** - e.g. what is the effect of X on Y or what is the difference in Y between the different categories of X - and **avoid open-ended research questions about the determinants or causes of Y** that do not imply a clear estimand.
 
-You should have max 2 research questions, which you specify hypotheses for and run analyses to answer. The first will be the main effect or different under study, the second, if applicable, would concern some interaction term that is defensible according to theory and substantive knowledge. All elements must be present and should connect: hypotheses should state the expectations derived from a specific research questions; analyses should addresses specific research questions and test specific hypotheses. 
+You should have max 2 research questions, which you specify hypotheses for and run analyses to answer. The **first research question** will be the main effect or difference under study. Note here that “ what is the effect of x on y, after controlling for z, ...” is not a separate research question, the whole point of introducing controls is because you suspect that the main effect is probably confounded by other common causes. The **second research question**, if applicable, would concern some interaction term that is defensible according to theory and substantive knowledge.
+
+In any case, all elements must be present and should connect: hypotheses should state the expectations derived from a specific research questions; analyses should address specific research questions and test specific hypotheses.
 
 The specification of the research question raises an important problem in applied research, especially at this level. A standard textbook-like model of research proposes a linear sequence where the research question and estimand are fixed throughout the project. Bear in mind, however, that partly because this is one of your first research projects and also the fact that you will be relying on secondary data, there will inevitably be some back and forth between your research questions and your analysis.
 
@@ -335,13 +337,15 @@ Sometimes the dependent variable used in the analysis does not match well the co
 
 Obviously, variables are necessarily simplified representations of reality, and no variable will capture perfectly the underlying concept you are trying to study but you should still aim to get as close as possible. If you cannot then explain what drove you to choose that variable instead and tell us what are the implications are for your study and for your results and contribution to existing knowledge on your topic of interest. This can be part of your discussion of the limitations.
 
-### Mismatch between question and literature
+### Mismatch between question, literature and context
 
 To inform your research question, design and subsequent data analysis you will need to draw on existing published research that deals with different aspects of your phenomena of interest.
 
 Here, especially because of the limited wordcount, it is **crucial to delimit what is important, and what is related but not important**. You should aim to be narrow in determining the scope of the study and to review literature that is focused on the specific estimand defined for a particular unit of analysis and a specific population of interest. Try, in this sense, not to use up words on material that only serves as background information.
 
-Also think carefully about **the context** in which mechanism you are trying to grapple with operates. It is not the same to understand the differences in political behaviour of Catholics and Protestants in England than it is to do so in Northern Ireland, so make sure that your reading, thinking and writing reflects that context. In that sense, especially if the literature about this topic is underdeveloped in your chosen context, by all means draw from international evidence to frame a problem, draw ideas and concepts or borrow methods, but be careful not to assume that these will “travel” well.
+Also think carefully about **the geographical and historical context** in which the mechanism you are trying to grapple with operates. It is not the same to research differences in political behaviour of Catholics and Protestants in England than it is to do so in Northern Ireland, or to study the gender pay gap in 1965 than it would be in 2026.
+
+Do make sure that your reading, thinking and writing reflects that context. By all means draw from international evidence to frame a problem, draw ideas and concepts or borrow methods - especially if the literature about this topic is underdeveloped in your chosen context  - but be careful not to assume that these will inherently “travel” well.
 
 ### Interpretation of results
 
@@ -367,6 +371,6 @@ In this assignment you are essentially replicating work you have already done in
 
 The key thing here is to not to over-think your choices by anticipating every single thing that could potentially go wrong in your project. Instead, once you have a more or less reasonable research question and dataset (and you probably do if I have checked your assignment plan) just get on with the analysis. If you then come across obstacles or problems then deal with them, find ways around them, and if you are still stuck pivot and do something else. Even if this may feel inefficient or even wasteful, it is immensely more effective than spending day after day planning rather than doing. 
 
-So my final piece of advice is to trust the technical skills and workflow you have learnt throughout the semester. This combined with substantive knowledge of your subject area (and plenty of time in front of RStudio) should be enough to be able to produce a strong assignment that demonstrates your attainment of the learning outcomes.
+So the final piece of advice is to trust the technical skills and workflow you have learnt throughout the semester. This combined with substantive knowledge of your subject area (and plenty of time in front of RStudio) should be enough to be able to produce a strong assignment that demonstrates your attainment of the learning outcomes.
 
 Good luck!

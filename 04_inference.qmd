@@ -163,7 +163,7 @@ ggplot(results %>% filter(n <= 5000),
   theme_minimal(base_size = 14)
 ```
 
-And finally, observe what happens as we increase the sample size of these samples: 
+And finally, observe what happens as we increase the sample size of these samples:
 
 ```{r}
 #| echo: false

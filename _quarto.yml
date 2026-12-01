@@ -21,6 +21,7 @@ book:
     - 06_logistic_regression.qmd
     - 07_model_building.qmd
     - 08_reporting.qmd
+    - 09_formatting.qmd
     - summary.qmd
     - 11_issues.qmd
     - 12_slides.qmd

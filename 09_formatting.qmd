@@ -1,0 +1,732 @@
+---
+title: "Formatting Graphs and Tables"
+---
+
+At this point in the module, we have covered all the relevant material pertaining to statistical concepts and data analysis techniques. In this sense, you already know everything you need to know to complete the assessment. Once the analysis is complete to your satisfaction, however, the report however still needs to be written and at this point you need to consider presentational issues.
+
+In this session we will focus on exploring the number of options and some new functions we can use to help us specify, format and display data as clearly and consistently as possible and as close as possible to a publishable standard:
+
+- Format different types of tables, like frequency or regression tables
+
+- Specify different types of plots
+
+- Customise your plots
+
+- Combining plots together
+
+A brief comment before we get started. Please be aware, that these are solutions to recurrent run-of-the-mill issues researchers normally encounter, so they are not in any way exhaustive of all that one can do with `modelsummary`, `ggplot2` or patchwork, nor are they particularly complex. It is almost certainly the case that you will at some point come across either a situation that is not discussed here and which requires a more inventive strategy on your part. Finally, in terms of table formatting, note that there are other R packages out there that do similar things (`sjPlot`, `gt`, etc), and are definitely worth trying out, but `modelsummary` has the advantage that it works well when used in quarto to produce either html, pdf or word reports.
+
+## Preamble
+
+We begin, as always, by loading the dataset and the packages/libraries necessary to run the code:
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+library(tidyverse)
+library(modelsummary)
+library(patchwork)
+library(tinytable)
+
+load("ess_regression.Rdata")
+
+# define country as factor
+ess$cntry<-as.factor(ess$cntry)
+```
+
+## Formatting tables
+
+In your reports you will normally be expected to show the following tables:
+
+- Descriptive statistics
+
+- Bivariate tables
+
+- Regression tables
+
+Let's look at them in turn.
+
+### Frequency tables
+
+For a frequency tables you could create it manually using `tt()`
+
+```{r}
+ess |> 
+  drop_na(sblazy) |> 
+  group_by(sblazy) |>
+  summarise(n = n()) |> 
+  mutate(pct = n / sum(n) * 100) |>
+  select(sblazy, pct) |> 
+  tt(notes = "Source: ESS 2008",
+     caption = "Social benefits/services make people lazy") |>
+  setNames(c("Response", "Perc.")) |> 
+  format_tt(digits = 2, 
+            num_fmt = "decimal")
+```
+
+Or you could instead rely on packages that will automatise some of the calculations and formatting, for instance the `datasummary()` function from `modelsummary`:
+
+```{r}
+datasummary(sblazy + 1 ~ N + Percent(),
+            data = ess,
+            title = "
+Social benefits/services make people lazy",
+            notes = "Source: ESS, 2008")
+```
+
+### Descriptive statistics
+
+The `datasummary_skim()` function will produce a table of descriptive statistics for all the relevant variables you are working with in your study
+
+```{r}
+ess |> 
+  select(welfare, sblazy, lrscale, grad, agea, gndr ) |> 
+  datasummary_skim(title = "
+Descriptive Statistics",
+                   notes = "Source: ESS, 2008")
+```
+
+### Cross-tabs
+
+To create a formatted crosstabs you can use the function `data_summary_crosstab()`
+
+```{r}
+datasummary_crosstab(cntry ~ sblazy, data = ess)
+```
+
+You can customise this in many ways, for instance you may want to remove the raw counts:
+
+```{r}
+datasummary_crosstab(cntry ~ sblazy, 
+                     data = ess,
+                     statistic = 1 ~ Percent("row"),
+                     title = "Country differences in the disincentivising effects of social benefits",
+                     notes = "Source: ESS, 2008")
+
+```
+
+### Regression tables
+
+The `modelsummary()` function can be helfpul when trying to present regression models side by side.
+
+#### Linear Regression table
+
+For standard OLS or linear regression this is straightforward:
+
+```{r}
+# save the linear regressions
+ols1 <- lm(welfare ~ lrscale , data = ess)
+ols2 <- lm(welfare ~ lrscale + cntry + grad + agea + gndr , data = ess)
+
+
+modelsummary(list(ols1, ols2),
+             stars = TRUE,
+             title = "OLS regressions: Welfare Scale on Ideology", 
+             notes = "Source: ESS, 2008",
+             coef_map = c(
+               "(Intercept)" = "Intercept",
+               "lrscale" = "Left-Right Scale",
+               "gradGraduate" = "Graduate",
+               "agea" = "Age",
+               "gndr2. Female" = "Female"))
+```
+
+#### Logistic regression table
+
+The same can be achieved for binary logistic regression (and many other regression models). Here instead of regressing the overall welfare scale scores on ideological self-placement, we model the probability of Disagreeing or Strongly disagreeing that the welfare state makes people lazy (`sblazy2)` on left-right scale:
+
+```{r}
+logit1 <- glm(sblazy2 ~ lrscale , data = ess, family = "binomial")
+logit2 <- glm(sblazy2 ~ lrscale + cntry + grad + agea + gndr , data = ess, family = "binomial")
+
+
+modelsummary(list(logit1, logit2),
+             stars = TRUE,
+             title = "Effect of ideology on the log-odds of disagreeing that social benefits/services make people lazy", 
+             notes = "Source: ESS, 2008",
+             coef_map = c(
+               "(Intercept)" = "Intercept",
+               "lrscale" = "Left-Right Scale",
+               "gradGraduate" = "Graduate",
+               "agea" = "Age",
+               "gndr2. Female" = "Female"))
+```
+
+If you would prefer **odds-ratio** - i.e. the exponentiated logit coefficients - rather than original ones, you can request it as well:
+
+```{r}
+
+modelsummary(list(logit1, logit2),
+             exponentiate = TRUE,
+             stars = TRUE,
+             title = "Effect of ideology on the odds of disagreeing that social benefits/services make people lazy", 
+             notes = "Source: ESS, 2008",
+             coef_map = c(
+               "(Intercept)" = "Intercept",
+               "lrscale" = "Left-Right Scale",
+               "gradGraduate" = "Graduate",
+               "agea" = "Age",
+               "gndr2. Female" = "Female"))
+```
+
+## Visualising continuous variables
+
+We will work with the variable welfare - a summated scale of welfare related survey items that represents the overall view of respondents on the welfare state. The scale is coded in such a way that the higher the value the more positive the respondent is about the welfare state.
+
+The 9 items, some of which we will also use individually later in this workshop, are as follows:
+
+- SBSTREC: ... place too great strain on economy
+- SBPRVPV: ... prevent widespread poverty
+- SBEQSOC: ... lead to a more equal society
+- SBBSNTX: ... cost businesses too much in taxes/charges
+- SBENCCM: … encourage people from other countries to come and live here?
+- SBCWKFM: … make it easier for people to combine work and family life?
+- SBLAZY: ... make people lazy
+- SBLWCOA: ... make people less willing care for one another
+- SBLWLKA: ... make people less willing to look after themselves and their family?
+
+To represent the distribution of continuous variables we can use, amongst other options, boxplots, histograms and density plots.
+
+### Boxplot 
+
+Use boxplots (or box-and-whiskers plot) if you want to summarise the distribution of your continuous variable using the so-called 5 number summary: minimum, 1st quartile (25%), median (50%), 3rd quartile (75%) and maximum. Boxplots are also a good way to plot outliers (expressed as dots beyond the whiskers of the box).
+
+Notice that we specify that the values for welfare to be plotted along the vertical y-axis.
+
+```{r}
+ess |> 
+  ggplot(aes(y=welfare)) + 
+  geom_boxplot() 
+```
+
+We can also draw a boxplot the distribution of that same continuous variables across the levels of a categorical variable - in this case country.
+
+```{r}
+ess |> ggplot(aes(y=welfare, x=cntry)) + 
+  geom_boxplot() 
+```
+
+By default, the boxplots will be ordered in alphabetical order of the countries. If you would like ordered by the median value (50% percentile) you need to use the option `fct_reorder()` from the `forcats` package in which you need to specify (1) the factor or categorical variable you want to reorder, (2) the variable according to which you want the categories to be ordered and (3) the statistic that you would like that order to be specified. In this case we want to reorder the categories of the variable *country*, according to their level of *welfare* measured as the *median*. Notice we also specify `na.rm=TRUE` to ensure that ggplot removes the missing values:
+
+```{r}
+ess |> 
+  ggplot(aes(y = welfare, x = fct_reorder(cntry, welfare, .fun = median, na.rm=TRUE))) +  
+  geom_boxplot()
+
+```
+
+As you can see the individual country-specific boxplots are now ordered from lowest(Ireland) to highest (Denmark) median welfare scores
+
+### Histogram
+
+Use histograms if you want to summarise the distribution of your continuous variable by plotting the frequency of observations or data points (e.g. respondents) across different levels of the continuous variable which are grouped in discrete intervals of fixed width.
+
+Notice that we specify that the values for welfare to be plotted along the horizontal x-axis (left to right).
+
+```{r}
+ess |> 
+  ggplot(aes(x = welfare)) + 
+  geom_histogram() 
+```
+
+To present bivariate associations between a continuous variable and a categorical predictor, we can overlay multiple histograms but for more than two categories it may not look too clear:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes(x = welfare, fill= cntry)) + geom_histogram()
+```
+
+We can plot multiple histograms side by side - one per each category/level of the categorical/factor variable - using the function `facet_wrap(~ variable)`, just don't forget the tilde sign **`~`** or it won't work!
+
+```{r , message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes(x = welfare)) + geom_histogram() + 
+  facet_wrap(~cntry)
+```
+
+### Density plot - *geom_density*
+
+Use density plots if you want to summarise the distribution of your continuous variable by plotting the density or concentration of observations or data points (e.g. respondents) across different levels (rather than discrete bins) of the continuous variable.
+
+Notice that we specify that the values for welfare to be plotted along the horizontal x-axis (left to right).
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes(x = welfare)) + 
+  geom_density() 
+```
+
+We can also plot bivariate density plots by simply specifying that the colour of the line is set according to a categorical factor variable. The following line creates a density plot that contains four density lines, one per each of the countries:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes(x = welfare, colour=cntry)) + 
+  geom_density() 
+```
+
+You can also use the facet_wrap() function and produce each group's density plot separately, but unlike histograms the density shape is hollow so they can be nicely overlaid for comparison. Unless you have so many categories that the lines are difficult to distinguish, it is generally not worth using facet_wrap in this case.
+
+### Scatterplot
+
+Finally you may want to plot how a continuous variable varies across the values of another continuous variable. Before you build a scatterplot you should think through what your dependent and independent variable is.
+
+Say, for instance, that you want to know how overall welfare attitudes (dependent) vary as age (independent) increases. All you need to do is to specify *agea* to be plotted on the horizontal x-axis and *welfare* on the vertical y-axis and then ask for the point geom to be plotted on the space defined by the axes.
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes (x = agea, y = welfare)) + 
+  geom_point()
+```
+
+You can also add a line of best fit or regression line (the predicted values for y based on x from a linear regression model) that summarises the underlying pattern of association between age and welfare attitudes. The key here is that you correctly specify what your dependent variable (y) and independent variable (x) are. Once this is sorted, all you need to do is add the line **`geom_smooth(method = "lm")`** :
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes (x = agea, y = welfare)) + 
+  geom_point() +
+  geom_smooth(method = "lm")
+```
+
+We can examine how that relationship varies across country AND gender by using the `facet_grid` function
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(cntry, gndr) |> 
+  ggplot(aes (x = agea, y = welfare)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+   facet_grid(vars(gndr), vars (cntry))
+```
+
+### Error plot or Means Plot
+
+If we have a continuous variable whose average values we want to assess across groups, we can compare their means and confidence intervals graphically by means of an error plot or means plot.
+
+Building one of these plots is a bit more involved, as `ggplot` does not calculate the quantities of interest (the mean, the upper bound and the lower bound) automatically so we need to do a fair bit of work before plotting.
+
+We first calculate the means, standard deviation and standard error of the mean by country using the `dplyr` functions `group_by` and `summarize` and then use `geom_point` to represents the country-specific means and a `geom_errorbar` to show the upper and lower bound of the confidence interval:
+
+```{r}
+ess |>
+  drop_na(welfare, edulvla) |> 
+  group_by(edulvla) |>
+  summarise(
+    n = n(),
+    mean = mean(welfare),
+    se = sd(welfare) / sqrt(n),
+    lower = mean - 1.96 * se,
+    upper = mean + 1.96 * se) |>
+  ggplot(aes(x = edulvla, y = mean)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = lower, ymax = upper),
+                width = 0.15, linetype = "dotted") +
+  labs(
+    x = "Education level",
+    y = "Mean welfare") +
+  theme_minimal()
+```
+
+## Visualising Categorical Variables
+
+We will work the ordinal variable **sblazy** ("Social benefits make people lazy") which has 5 values:
+
+1.  Agree strongly
+2.  Agree
+3.  Neither agree nor disagree
+4.  Disagree
+5.  Disagree strongly
+
+And our objective is to plot the frequencies and proportions of respondents that choose each category using bar charts.
+
+### Univariate bar charts
+
+To plot the **number/count/frequency** of respondents that choose each category use the following line:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  ggplot(aes(x = sblazy)) + 
+  geom_bar()
+```
+
+As you can see, ggplot produces by default a bar for the NAs - missing observations. Although there are principled reasons to show them (we should not be in denial about the fact that datasets include missing observations), when we create plots we often want to exclude them. To do this you can subset the data using the expression `drop_na()`. Let's see how this works in practice:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy) |> 
+  ggplot(aes(x = sblazy)) + geom_bar()
+```
+
+As you can see the bar NA has now been deleted. From now on, we introduce this subsetting bit of code in the definition of the dataset.
+
+To plot the **proportion** of respondents that choose each category you need to slightly tweak the code. You need to add the option `y = after_stat(prop), group = 1)` which will transform the counts into proportions:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy) |> 
+  ggplot(aes(x = sblazy,  y = after_stat(prop), group = 1)) +
+  geom_bar()
+```
+
+If rather than proportions you want to show **percentages** you can specify *+* `scale_y_continuous(labels = scales::percent)` to re-scale the y-axis:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy) |> 
+  ggplot(aes(x = sblazy,  y = after_stat(prop), group = 1)) + 
+  geom_bar() + 
+scale_y_continuous(labels = scales::percent)
+```
+
+You may have noticed that the value labels represented in the axis overlap, making it difficult to read. There are a number of ways to deal with this - including shortening the names of the levels or flipping the coordinates to put the bar chart on its side.
+
+### Bivariate bar charts
+
+So far we have looked at the distibution of respondents across 5 categorical responses. Now we move our attention to how that distribution varies across the categories of an independent variable.
+
+Before doing anything though, you need to think carefully about what variable you want represented where. It does help thinking in terms of dependent and independent variables, even if we are not fitting models quite yet.
+
+Suppose we want to answer the following question: Does education make a difference to attitudes towards the welfare state? In this case, we are basically asking whether the distribution of variable *sblazy* is different across different levels of the variable *edulvla* - in other words, the variable whose variation we want to explain or **dependent variable** is *sblazy* and the variable we want to use to explain it, or **independent variable**, is *edulvla*.
+
+To express how *sblazy* varies across different levels of *edulvla*, we will plot the distribution of *sblazy* within each educational group that will be represented across the horizontal x-axis. The vertical y-axis will represent either the counts of the proportions of respondents in each category of the dependent variable with each category of the independent variable.
+
+There are two main types of bar plot that can represent what we want: stacked and clustered bar charts.
+
+### Stacked bar chart
+
+A stacked bar chart will plot one bar per each of the categories of the independent variable *edulvla* and each bar will be subdivided in segments of different colours representing the frequencies or proportions of observations w
+
+To produce this graph we use the syntax below. Key ideas:
+
+1.  We now subset the data to exclude missing values on BOTH variables *sblazy* and *edulvla*;
+2.  We specify *edulvla* to be on the horizontal axis as our independent variable
+3.  We specify *sblazy* the fill colour of the bars as our dependent variable
+
+For frequency counts this is as follows:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot(aes(x = edulvla, fill = sblazy)) + 
+  geom_bar() 
+```
+
+For proportions we specify the option `position == "fill"` which will also expand the bars to 1.
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot(aes(x = edulvla, fill = sblazy)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent)
+```
+
+### Clustered bar chart
+
+Clustered bar charts will plot one bar per each category of the dependent variable across each category of the independent variable. In our case it will plot 5 bars of different colours for each category of agreement across each of the 5 categories of education. In total it should plot 25 bars.
+
+The only difference with the stacked bar chart line is that we specify the *position = "dodge"* within the *geom_bar()* to define the plot as a clustered bar chart.
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot(aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "dodge") 
+```
+
+### Adding a third independent variable
+
+If you want to represent that same relationship across another categorical variable you can do this easily with the option `facet_wrap()` that we used before. For instance, suppose we want to know how the degree with agreement with the statement "social benefits make people lazy" varies across educational groups AND across countries. To display this in visual form all you need is to create clustered or stacked bar charts such as those we just produced, but this time one chart per each country.
+
+This is very easy to do as follows:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot(aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") + 
+  facet_wrap(~cntry) 
+```
+
+Notice that for the respondents of two of the countries (Denmark and Ireland) the 4th educational category does not occur. Notice also that we have again the same problem with the overlapping value labels on the x-axis. Again, we will fix this later.
+
+## Customising plots with options
+
+We will work with one of the plots we have produced and customise its main options to make sure its layout and content are as clear and informative as we can. There is no end to the options available for ggplot customisation, so I am only showing some of the ones I tend to use more often.
+
+### Labelling the plot - `labs()`
+
+To add the main title, subtitle, captions and axis and legend titles use the `labs()` options
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot(aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+  "Disincentivising effects of the welfare state by Education",
+  subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+  fill =  "", 
+  caption = "Source: ESS (2008) - Author's own analysis")
+```
+
+### Changing axis ticks labels
+
+You can change the axis tick labels if necessary (maybe the labels are too long and overlap) using the option **scale_x_discrete(labels=c())**
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6"))
+```
+
+### Rotate axis tick labels
+
+By default the x-axis tick labels are written down in parallel to the x-axis. You can change this by specifying the following option `+ theme(axis.text.x = element_text(angle = 90), vjust = 0.5, hjust = 1)`
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+```
+
+### Change position of legend
+
+By default the legend is shown at the right hand side of main plot. You can change this with the `theme` option `legend.position = ""`
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom")
+```
+
+### Rotating the plot on its side
+
+You can also rotate the bar chart to make the bars horizontal instead of vertical using `coord_flip()`:
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom") + 
+  coord_flip()
+```
+
+### Using predefined themes
+
+#### `theme_bw()`
+
+```{r}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom") +
+  theme_bw()
+```
+
+#### `theme_classic()`
+
+```{r}
+
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom") +
+  theme_classic()
+```
+
+#### `theme_minimal()`
+
+```{r}
+
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom") +
+  theme_minimal()
+```
+
+### Black and white plots
+
+Use `scale_fill_grey()` if you would like to show your plots in varying shades of grey:
+
+```{r}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom") +
+  scale_fill_grey(start = 0.2, end = 0.8) +
+  theme_classic() 
+
+```
+
+### Using a colour-blind-friendly scheme
+
+If you are concerned with accessibility, and you probably should be, you need to consider how the choice of colour palette will affect the extent to which colour-blind people can read your graphs
+
+```{r, message=FALSE, warning=FALSE}
+ess |> 
+  drop_na(sblazy, edulvla) |> 
+  ggplot( aes(x = edulvla, fill = sblazy)) + 
+  geom_bar(position = "fill") +
+  labs(title = 
+         "Disincentivising effects of the welfare state by Education",
+       subtitle = "Social benefits make people lazy (1.Strongly Agree - 5. Strongly Disagree)", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents",
+       fill =  "", 
+       caption = "Source: ESS (2008) - Author's own analysis") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        legend.position = "bottom") +
+  theme_bw()
+  scale_fill_viridis_d()
+```
+
+You can specify scales for discrete, continuous and gradient scales depending on the graph you are working on. Run `??viridis` for more information.
+
+## Combining plots: Patchwork
+
+Sometimes you'll want to combine multiple plots, often based on different data or variables, into a single figure. Suppose we want to show a stacked bar chart for two different questions regarding welfare attitudes: "social benefits make people lazy" and ""prevent widespread poverty". The first step is to create two separate plots and store them as objects and then combine them using the `patchwork` package functions:
+
+```{r, message=FALSE, warning=FALSE}
+plot1 <-ggplot(data=ess[!is.na(ess$sblazy) & !is.na(ess$edulvla),], aes(x = edulvla, fill=sblazy)) + 
+  geom_bar(position = "fill") + 
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  labs(title = "Make people lazy", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents") +
+  theme(legend.title=element_blank()) +
+  scale_fill_viridis_d()
+
+plot2 <-ggplot(data=ess[!is.na(ess$sbprvpv) & !is.na(ess$edulvla),], aes(x = edulvla, fill=sbprvpv)) + 
+  geom_bar(position = "fill") + 
+  labs(title = "Prevent widespread poverty", 
+       x = "Educational Qualifications",
+       y = "Proportion of Respondents") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  theme(legend.title=element_blank()) +
+  scale_fill_viridis_d()
+
+plot1 + plot2 + 
+  labs(caption = "Source: ESS (2008) - Author's own analysis") +
+  plot_annotation(title = "Attitudes towards social benefits") +
+  plot_layout(guides = 'collect') & 
+  theme(legend.position = 'bottom') 
+```
+
+We can combine any number of plots and arrange them in different ways. For instance, suppose we want to plot the bar plots we have just created alongside a plot representing the average (continuous) welfare scores for each occupational group:
+
+```{r}
+
+
+   
+plot3 <-
+ess %>% 
+  filter(!is.na(edulvla)) %>% 
+  group_by(edulvla)%>% 
+  summarize(
+    meanwelf = mean(welfare, na.rm = TRUE),
+    sd = sd(welfare, na.rm = TRUE),
+    n = n(),
+    se = sd / sqrt(n)) %>% 
+  ggplot(aes(x=edulvla, y = meanwelf)) +
+    geom_point() +
+  geom_errorbar(
+    aes(ymin = meanwelf - 1.96*se, ymax = meanwelf + 1.96*se),
+    width = 0.1,
+    linetype = "dotted") +
+  scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
+  labs(title = "Overall Support for Welfare", 
+       x = "Educational Qualifications",
+       y = "Pro-welfare scale") 
+
+
+plot3 + (plot1 / plot2 + plot_layout(guides = 'collect') & 
+           theme(legend.position = 'bottom') ) + 
+  plot_annotation(title = "Attitudes towards social benefits",
+                  caption = "Source: ESS (2008) - Author's own analysis") 
+  
+```

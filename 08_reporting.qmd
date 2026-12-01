@@ -1,6 +1,147 @@
 ---
 title: "Reporting your findings: Marginal effects"
-bibliography: references.bib
 ---
 
-Terrific reference [@heiss] <https://www.andrewheiss.com/blog/2022/05/20/marginalia/#regression-sliders-switches-and-mixing-boards>
+## Introduction
+
+In this unit we will pay attention to reporting substantive findings based on our regression models. The key insight motivating this unit is that, often, regression coefficients do not provide the actual quantities of interest (or estimands) that directly answer our research questions. This makes it harder for us to interpret our findings because the metric in which the coefficients are measured do not correspond with that in which the question was framed.
+
+We will introduce the idea of **marginal effects,** which involve a number of techniques that can help us both a) answer our research questions directly and b) report our findings in such a way that our audience will understand even if they are not familiar with the specific ways in which the model was specified and estimated and the scale in which it treated the variables.
+
+We will be applying this example to a number of regression models using survey data, as each one raises different questions and involves different ways of approximating marginal effects.
+
+These quantities can take different forms, but they primarily involve the use of predictions which are defined as
+
+> The expected outcome of a fitted model for a given combination of predictor values
+
+We will use the regression models we fit as '**prediction machines'** [@rohrer2026] based on assigning set values to predictors such that we can learn more interesting things about the analysis.
+
+```{r}
+#| message: false
+#| warning: false
+library(tidyverse)
+library(marginaleffects)
+library(haven)
+library(tinytable)
+load("ess_lab9.Rdata")
+
+```
+
+## Linear Regression 
+
+In this first example, we will regress trust in the police as a function of ideology, controlling for age, gender, education and country fixed effects:
+
+```{r}
+
+mod1 <- lm(trstplc ~ lrscale + agea + gndr + eisced4 + cntry, 
+           data = ess)
+summary(mod1)
+```
+
+We find that `lrscale` has an associated coefficient of + 0.13 with a very small p-value, so the effect of ideology on trust in the police is positive and statistically significant - that is, the further to the right on the LR scale the higher the trust in the police.
+
+The `marginaleffects` package allows us to easily derive predictions for a fixed set of predictor values. For instance, we may want to know the average trust in the police for a randomly selected person (i.e. the expected value) that is on the center left (lrscale = 4), is 40 years old (agea = 40), female (gndr = "Female") and is university educated (eisced4 = "V") in Britain. For that, we need to define the `datagrid()`
+
+```{r}
+datagrid(lrscale = 4, 
+         agea = 40, 
+         gndr = "Female",
+         eisced4 = "ES-ISCED V",
+         cntry = "GB",
+         model = mod1
+         )
+
+predictions(mod1, 
+           newdata = datagrid(lrscale = 4, 
+                              agea = 40, 
+                              gndr = "Female",
+                              eisced4 = "ES-ISCED V",
+                              cntry = "GB",
+                              model = mod1))
+```
+
+In practice, however, we tend to be interested in the predictions for any particular type of respondent but on average predictions that are calculated by averaging the individual predictions for each respondent.
+
+```{r}
+avg_predictions(mod1) |> 
+  tt()
+```
+
+We can also calculate by country:
+
+```{r}
+avg_predictions(mod1,
+                by = "cntry") |> tt()
+```
+
+Notice, something important here we are allowing the intercept (i.e. the expected value of Y when the value of X is 0) across countries, but we are forcing the regression line to have the same slope across countries. That is, the lines will be parallel but will vary in how they sit higher or lower on the vertical access:
+
+```{r}
+plot_predictions(mod1, condition = c("lrscale", "cntry")) +
+  theme_bw()
+```
+
+If we have a good substantive reason for it, we may want to allow for the steepness of the slopes to vary across country by introducing an interaction effect
+
+```{r}
+mod3 <- lm(trstplc ~ lrscale + agea + gndr + eisced4 + cntry + lrscale:cntry, data = ess)
+summary(mod3)
+
+
+```
+
+The `plot_predictions()` function can help us make sense of the interaction effect:
+
+```{r}
+plot_predictions(mod3, condition = c("lrscale", "cntry")) +
+  theme_bw()
+```
+
+## Logistic regression
+
+We now model the probability that a person will answer that the police treats victims depending on whether they are rich or poor. This has been dichotomised as the following question:
+
+Does the police treat victims of crime that are poor worse or equal than the rich?
+
+```{r}
+mod4 <- glm(poor_worse ~ lrscale + agea + gndr + eisced4 + cntry, data = ess, family = "binomial")
+summary(mod4)
+```
+
+We can here predict the probability that the specific respondent define above would say that the police treats the poor worse
+
+```{r}
+predictions(mod4, newdata = datagrid(lrscale = 4, 
+                               agea = 40, 
+                               gndr = "Female",
+                               eisced4 = "ES-ISCED V",
+                               cntry = "GB"))
+```
+
+We can also derive average predictions by country
+
+```{r}
+avg_predictions(mod4,
+                by = "cntry") |> tt()
+```
+
+and plot them
+
+```{r}
+plot_predictions(mod4, condition = c("lrscale", "cntry")) +
+  theme_bw()
+```
+
+Finally, you can do the same for an interaction effect
+
+```{r}
+mod5 <- glm(poor_worse ~ lrscale + agea + gndr + eisced4 + cntry + lrscale:cntry, data = ess, family = "binomial")
+summary(mod5)
+```
+
+The `plot_predictions()` function can help us make sense of the interaction effect:
+
+```{r}
+plot_predictions(mod5, condition = c("lrscale", "cntry")) +
+  theme_bw()
+```
