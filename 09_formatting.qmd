@@ -392,7 +392,7 @@ To express how *sblazy* varies across different levels of *edulvla*, we will plo
 
 There are two main types of bar plot that can represent what we want: stacked and clustered bar charts.
 
-### Stacked bar chart
+#### Stacked bar chart
 
 A stacked bar chart will plot one bar per each of the categories of the independent variable *edulvla* and each bar will be subdivided in segments of different colours representing the frequencies or proportions of observations w
 
@@ -421,7 +421,7 @@ ess |>
   scale_y_continuous(labels = scales::percent)
 ```
 
-### Clustered bar chart
+#### Clustered bar chart
 
 Clustered bar charts will plot one bar per each category of the dependent variable across each category of the independent variable. In our case it will plot 5 bars of different colours for each category of agreement across each of the 5 categories of education. In total it should plot 25 bars.
 
@@ -434,7 +434,7 @@ ess |>
   geom_bar(position = "dodge") 
 ```
 
-### Adding a third independent variable
+#### Adding a third independent variable
 
 If you want to represent that same relationship across another categorical variable you can do this easily with the option `facet_wrap()` that we used before. For instance, suppose we want to know how the degree with agreement with the statement "social benefits make people lazy" varies across educational groups AND across countries. To display this in visual form all you need is to create clustered or stacked bar charts such as those we just produced, but this time one chart per each country.
 
