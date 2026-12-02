@@ -188,7 +188,7 @@ The 9 items, some of which we will also use individually later in this workshop,
 
 To represent the distribution of continuous variables we can use, amongst other options, boxplots, histograms and density plots.
 
-### Boxplot 
+### Boxplot
 
 Use boxplots (or box-and-whiskers plot) if you want to summarise the distribution of your continuous variable using the so-called 5 number summary: minimum, 1st quartile (25%), median (50%), 3rd quartile (75%) and maximum. Boxplots are also a good way to plot outliers (expressed as dots beyond the whiskers of the box).
 
@@ -661,7 +661,7 @@ ess |>
   scale_x_discrete(labels=c("ISCED 0-1", "ISCED 2", "ISCED 3", "ISCED 4", "ISCED 5-6")) +
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
         legend.position = "bottom") +
-  theme_bw()
+  theme_bw() +
   scale_fill_viridis_d()
 ```
 
